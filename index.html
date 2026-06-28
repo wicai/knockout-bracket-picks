@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Knockout Bracket — Group Picks (chudson brunson)</title>
+<style>
+  :root{
+    --bg:#0e1117; --panel:#171c26; --panel2:#1f2633; --line:#2c3543;
+    --text:#e8edf4; --muted:#93a0b4; --accent:#ff5a5f; --accent2:#33c4ff;
+    --win:#2ec28a; --gold:#ffd24a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  header{padding:18px 22px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:linear-gradient(180deg,#11161f,#0e1117);z-index:30}
+  h1{margin:0;font-size:19px;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .hint{color:var(--accent2);font-size:13px;margin-top:6px}
+  .wrap{overflow-x:auto;padding:26px 22px 60px}
+  .bracket{display:flex;align-items:stretch;gap:14px;min-width:1500px}
+  .col{display:flex;flex-direction:column;justify-content:space-around;gap:10px;min-width:158px}
+  .col.center{justify-content:center;min-width:176px}
+  .roundlabel{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);
+    text-align:center;margin-bottom:6px;font-weight:600}
+  .match{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 9px;
+    cursor:pointer;transition:.15s;position:relative}
+  .match:hover{border-color:var(--accent2);transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,0,0,.4)}
+  .match .mhead{font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;
+    margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .teamrow{display:flex;align-items:center;gap:6px;padding:2px 0;font-size:12.5px;position:relative}
+  .teamrow .flag{width:18px;height:13px;border-radius:2px;object-fit:cover;flex:0 0 auto;background:#222}
+  .teamrow .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .teamrow .ct{font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .teamrow.lead .nm{color:#fff;font-weight:600}
+  .teamrow.lead .ct{color:var(--win)}
+  .bar{position:absolute;left:-9px;right:-9px;top:0;bottom:0;background:rgba(46,194,138,.10);
+    border-radius:4px;z-index:0}
+  .teamrow>*{position:relative;z-index:1}
+  .more{font-size:10px;color:var(--accent2);margin-top:3px}
+  .final .match{border-color:var(--gold);background:linear-gradient(180deg,#23211a,#1b1a14)}
+  .final .roundlabel{color:var(--gold)}
+  .champ-note{font-size:10px;color:var(--gold);text-align:center;margin-top:8px}
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(4,6,10,.72);display:none;align-items:center;
+    justify-content:center;z-index:100;padding:20px}
+  .overlay.show{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:620px;
+    width:100%;max-height:86vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .modal h2{margin:0;padding:18px 20px 6px;font-size:18px;display:flex;align-items:center;gap:10px}
+  .modal .msub{padding:0 20px 14px;color:var(--muted);font-size:13px;border-bottom:1px solid var(--line)}
+  .grp{padding:14px 20px;border-bottom:1px solid var(--line)}
+  .grp:last-child{border-bottom:none}
+  .grphead{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+  .grphead img{width:26px;height:19px;border-radius:3px;object-fit:cover;background:#222}
+  .grphead .gname{font-size:15px;font-weight:700}
+  .grphead .gct{margin-left:auto;font-size:13px;color:var(--win);font-weight:700;
+    background:rgba(46,194,138,.12);padding:2px 9px;border-radius:20px}
+  .person{display:flex;align-items:baseline;gap:8px;padding:3px 0 3px 35px;font-size:13.5px}
+  .person .pn{font-weight:600}
+  .person .pb{color:var(--muted);font-size:12px}
+  .person .pm{color:var(--accent2);font-size:11.5px;margin-left:auto;white-space:nowrap}
+  .person.me .pn{color:var(--gold)}
+  .person.me .pn::after{content:" (you)";color:var(--gold);font-weight:400;font-size:11px}
+  .close{position:absolute;top:14px;right:18px;cursor:pointer;color:var(--muted);font-size:24px;
+    line-height:1;background:none;border:none}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:12px;color:var(--muted)}
+  .legend b{color:var(--text)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏆 Knockout Bracket Challenge — Group Picks</h1>
+  <div class="sub">Group: <b>chudson brunson</b> · 11 brackets · 2026 World Cup Knockout (Round of 32 → Final)</div>
+  <div class="hint">👉 Click any match to see exactly who picked which team to win it.</div>
+  <div class="legend" id="legend"></div>
+</header>
+
+<div class="wrap">
+  <div class="bracket" id="bracket"></div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+/* ---------- DATA ---------- */
+const ORDER=[];
+[["1",16],["2",8],["3",4],["4",2],["5",1]].forEach(([r,n])=>{for(let m=1;m<=n;m++)ORDER.push(r+"-"+m);});
+
+// person, bracket name, champion, then 31 winners in ORDER
+const RAW=[
+["Lucy Chian","Lucy's 1st Bracket","FRA","GER,FRA,RSA,NED,POR,ESP,USA,SEN,BRA,CIV,MEX,ENG,ARG,EGY,SUI,COL,FRA,NED,ESP,USA,BRA,ENG,ARG,COL,FRA,ESP,ENG,ARG,FRA,ENG,FRA"],
+["Rodney Tang","Mike Hawk","FRA","GER,FRA,RSA,NED,POR,ESP,USA,SEN,JPN,NOR,MEX,ENG,ARG,AUS,SUI,COL,FRA,RSA,ESP,USA,JPN,ENG,ARG,SUI,FRA,USA,JPN,SUI,FRA,JPN,FRA"],
+["connor basich","⚽🇭🇷🏆","CRO","GER,FRA,RSA,MAR,CRO,ESP,USA,BEL,BRA,NOR,MEX,ENG,ARG,AUS,SUI,COL,FRA,MAR,CRO,USA,BRA,ENG,ARG,COL,FRA,CRO,BRA,ARG,CRO,ARG,CRO"],
+["Joshua Tai","Joshua's 1st Bracket","NED","GER,FRA,CAN,NED,POR,ESP,USA,SEN,BRA,NOR,MEX,ENG,ARG,AUS,SUI,COL,FRA,NED,POR,USA,BRA,MEX,ARG,COL,NED,POR,MEX,ARG,NED,ARG,NED"],
+["Ariana Chuang","Ariana's 1st Bracket","FRA","GER,FRA,RSA,NED,POR,ESP,USA,SEN,BRA,NOR,MEX,ENG,ARG,AUS,SUI,GHA,FRA,NED,ESP,USA,BRA,ENG,ARG,SUI,FRA,ESP,ENG,SUI,FRA,ENG,FRA"],
+["D V","D's 1st Bracket","ARG","GER,FRA,RSA,MAR,CRO,ESP,USA,SEN,BRA,NOR,MEX,COD,ARG,EGY,SUI,GHA,FRA,MAR,ESP,USA,BRA,MEX,ARG,GHA,FRA,ESP,BRA,ARG,FRA,ARG,ARG"],
+["Bryant Kwai","Bryant's 1st Bracket","FRA","GER,FRA,RSA,NED,POR,ESP,USA,BEL,JPN,NOR,ECU,ENG,ARG,EGY,SUI,COL,FRA,NED,ESP,BEL,JPN,ENG,ARG,COL,FRA,ESP,JPN,ARG,FRA,ARG,FRA"],
+["Natalie Doan-Dunnum","m bapp deez nuts","FRA","GER,FRA,RSA,NED,CRO,ESP,USA,SEN,BRA,NOR,MEX,ENG,ARG,EGY,SUI,GHA,FRA,NED,ESP,SEN,BRA,ENG,ARG,GHA,FRA,ESP,BRA,ARG,FRA,BRA,FRA"],
+["William Cai","jalenbrunsonismyengineer","ENG","GER,FRA,CAN,NED,POR,ESP,USA,BEL,BRA,NOR,MEX,ENG,ARG,EGY,SUI,COL,FRA,NED,ESP,BEL,BRA,ENG,ARG,COL,FRA,ESP,ENG,ARG,FRA,ENG,ENG"],
+["Dara Moghavem","William's 1st Bracket","FRA","GER,FRA,CAN,NED,CRO,ESP,USA,SEN,BRA,NOR,MEX,ENG,ARG,AUS,SUI,COL,FRA,NED,ESP,USA,BRA,ENG,ARG,SUI,FRA,ESP,ENG,ARG,FRA,ARG,FRA"],
+["Joshua Carter","StroopWafels","NED","GER,FRA,CAN,NED,CRO,ESP,USA,SEN,BRA,NOR,MEX,ENG,ARG,EGY,SUI,COL,FRA,NED,ESP,SEN,BRA,MEX,ARG,COL,NED,ESP,BRA,ARG,NED,ARG,NED"]
+];
+const ME="William Cai";
+
+const MEMBERS=RAW.map(([person,bracket,champ,codes])=>{
+  const arr=codes.split(",");const picks={};
+  ORDER.forEach((k,i)=>picks[k]=arr[i]);
+  return {person,bracket,champ,picks};
+});
+
+const R32={1:["GER","PAR"],2:["FRA","SWE"],3:["RSA","CAN"],4:["NED","MAR"],5:["POR","CRO"],
+6:["ESP","AUT"],7:["USA","BIH"],8:["BEL","SEN"],9:["BRA","JPN"],10:["CIV","NOR"],11:["MEX","ECU"],
+12:["ENG","COD"],13:["ARG","CPV"],14:["AUS","EGY"],15:["SUI","ALG"],16:["COL","GHA"]};
+
+const TEAM={ARG:"Argentina",CPV:"Cape Verde",AUS:"Australia",EGY:"Egypt",SUI:"Switzerland",
+ALG:"Algeria",BRA:"Brazil",JPN:"Japan",CIV:"Ivory Coast",NOR:"Norway",ESP:"Spain",AUT:"Austria",
+USA:"USA",BIH:"Bosnia-Herz",BEL:"Belgium",SEN:"Senegal",FRA:"France",SWE:"Sweden",COL:"Colombia",
+GHA:"Ghana",MEX:"Mexico",ECU:"Ecuador",ENG:"England",COD:"Congo DR",POR:"Portugal",CRO:"Croatia",
+RSA:"South Africa",CAN:"Canada",NED:"Netherlands",MAR:"Morocco",GER:"Germany",PAR:"Paraguay"};
+
+const FLAGOVR={COD:"rdc"};
+const flag=c=>"https://a.espncdn.com/i/teamlogos/countries/500/"+(FLAGOVR[c]||c.toLowerCase())+".png";
+const ROUNDNAME={1:"Round of 32",2:"Round of 16",3:"Quarterfinal",4:"Semifinal",5:"Final"};
+
+/* compute who-picks-what for a given slot (round, matchup id) */
+function slotData(round,mId){
+  const per=MEMBERS.map(m=>{
+    let a,b;
+    if(round===1){[a,b]=R32[mId];}
+    else{a=m.picks[(round-1)+"-"+(2*mId-1)];b=m.picks[(round-1)+"-"+(2*mId)];}
+    return {person:m.person,bracket:m.bracket,winner:m.picks[round+"-"+mId],a,b};
+  });
+  const map={};
+  per.forEach(p=>{(map[p.winner]=map[p.winner]||[]).push(p);});
+  const groups=Object.keys(map).map(t=>({team:t,people:map[t]}))
+    .sort((x,y)=>y.people.length-x.people.length || TEAM[x.team].localeCompare(TEAM[y.team]));
+  return {per,groups};
+}
+
+/* ---------- RENDER BRACKET ---------- */
+function matchBox(round,mId){
+  const d=slotData(round,mId);
+  const el=document.createElement('div');
+  el.className='match';
+  const total=MEMBERS.length;
+  let head;
+  if(round===1){const[a,b]=R32[mId];head=TEAM[a].toUpperCase()+" v "+TEAM[b].toUpperCase();}
+  else{head=ROUNDNAME[round]+(round<5?" · slot "+mId:"");}
+  let rows='';
+  const show=d.groups.slice(0,2);
+  show.forEach((g,i)=>{
+    const w=Math.round(g.people.length/total*100);
+    rows+=`<div class="teamrow ${i===0?'lead':''}">`+
+      `<span class="bar" style="width:${w}%"></span>`+
+      `<img class="flag" src="${flag(g.team)}" onerror="this.style.visibility='hidden'">`+
+      `<span class="nm">${TEAM[g.team]}</span>`+
+      `<span class="ct">${g.people.length}</span></div>`;
+  });
+  const more=d.groups.length>2?`<div class="more">+${d.groups.length-2} other team${d.groups.length-2>1?'s':''} picked</div>`:'';
+  el.innerHTML=`<div class="mhead">${head}</div>${rows}${more}`;
+  el.onclick=()=>openModal(round,mId);
+  return el;
+}
+
+function column(label,slots,extraClass){
+  const col=document.createElement('div');
+  col.className='col '+(extraClass||'');
+  col.innerHTML=`<div class="roundlabel">${label}</div>`;
+  slots.forEach(([r,m])=>col.appendChild(matchBox(r,m)));
+  return col;
+}
+
+const bracket=document.getElementById('bracket');
+// LEFT (Region 1)
+bracket.appendChild(column("R32 · L",[[1,1],[1,2],[1,3],[1,4],[1,5],[1,6],[1,7],[1,8]]));
+bracket.appendChild(column("R16",[[2,1],[2,2],[2,3],[2,4]]));
+bracket.appendChild(column("Quarters",[[3,1],[3,2]]));
+bracket.appendChild(column("Semis",[[4,1]]));
+// CENTER (Final)
+const fc=column("Final",[[5,1]],'center final');
+const cn=document.createElement('div');cn.className='champ-note';cn.textContent='🏆 Champion';
+fc.appendChild(cn);
+bracket.appendChild(fc);
+// RIGHT (Region 2)
+bracket.appendChild(column("Semis",[[4,2]]));
+bracket.appendChild(column("Quarters",[[3,3],[3,4]]));
+bracket.appendChild(column("R16",[[2,5],[2,6],[2,7],[2,8]]));
+bracket.appendChild(column("R32 · R",[[1,9],[1,10],[1,11],[1,12],[1,13],[1,14],[1,15],[1,16]]));
+
+/* ---------- MODAL ---------- */
+const overlay=document.getElementById('overlay'),modal=document.getElementById('modal');
+function openModal(round,mId){
+  const d=slotData(round,mId);
+  let title,sub;
+  if(round===1){const[a,b]=R32[mId];
+    title=`${TEAM[a]} <span style="color:var(--muted);font-weight:400">vs</span> ${TEAM[b]}`;
+    sub=`${ROUNDNAME[round]} · everyone picks between these two teams`;
+  }else{
+    title=ROUNDNAME[round]+(round<5?` · Slot ${mId}`:'');
+    sub=round===5?`Who each bracket crowned champion`
+       :`Each bracket's two teams here depend on their earlier picks — grouped by who they have advancing`;
+  }
+  let body='';
+  d.groups.forEach(g=>{
+    let people='';
+    g.people.forEach(p=>{
+      const mtag = round===1 ? '' :
+        `<span class="pm">had ${p.a} vs ${p.b}</span>`;
+      people+=`<div class="person ${p.person===ME?'me':''}">`+
+        `<span class="pn">${p.person}</span>`+
+        `<span class="pb">${esc(p.bracket)}</span>${mtag}</div>`;
+    });
+    body+=`<div class="grp"><div class="grphead">`+
+      `<img src="${flag(g.team)}" onerror="this.style.visibility='hidden'">`+
+      `<span class="gname">${TEAM[g.team]}</span>`+
+      `<span class="gct">${g.people.length} of ${MEMBERS.length}</span></div>${people}</div>`;
+  });
+  modal.innerHTML=`<button class="close" onclick="hideModal()">&times;</button>`+
+    `<h2>${title}</h2><div class="msub">${sub}</div>${body}`;
+  overlay.classList.add('show');
+}
+function hideModal(){overlay.classList.remove('show');}
+overlay.onclick=e=>{if(e.target===overlay)hideModal();};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideModal();});
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+
+/* ---------- LEGEND: champion tally ---------- */
+const champCount={};
+MEMBERS.forEach(m=>champCount[m.champ]=(champCount[m.champ]||0)+1);
+const leg=Object.keys(champCount).sort((a,b)=>champCount[b]-champCount[a])
+  .map(t=>`<span><b>${champCount[t]}×</b> ${TEAM[t]}</span>`).join('');
+document.getElementById('legend').innerHTML='Champion picks: '+leg;
+</script>
+</body>
+</html>
