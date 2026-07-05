@@ -67,14 +67,55 @@
     line-height:1;background:none;border:none}
   .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:12px;color:var(--muted)}
   .legend b{color:var(--text)}
+  /* header controls */
+  .headtop{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .viewas{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);white-space:nowrap}
+  .viewas select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;
+    padding:4px 8px;font-size:12.5px;font-family:inherit;max-width:220px}
+  /* leaderboard */
+  .lbwrap{margin-top:10px}
+  .lbwrap summary{cursor:pointer;font-size:12.5px;color:var(--muted);list-style:none;user-select:none}
+  .lbwrap summary::-webkit-details-marker{display:none}
+  .lbwrap summary::before{content:'▸ ';color:var(--accent2)}
+  .lbwrap[open] summary::before{content:'▾ '}
+  .lbtable{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:8px}
+  .lbrow{display:flex;align-items:center;gap:7px;background:var(--panel2);border:1px solid var(--line);
+    border-radius:20px;padding:4px 10px 4px 8px;font-size:12px}
+  .lbrow.me{border-color:var(--gold);background:rgba(255,210,74,.08)}
+  .lbrank{color:var(--muted);font-weight:700;min-width:20px;text-align:right}
+  .lbname{font-weight:600}
+  .lbyou{color:var(--gold);font-weight:600;font-size:10.5px}
+  .lbpts{color:var(--win);font-weight:700}
+  .lbcorrect{color:var(--muted);font-size:11px}
+  /* results wiring */
+  .match.decided{border-color:rgba(46,194,138,.35)}
+  .actual-line{font-size:10.5px;color:var(--win);font-weight:700;margin:-2px 0 6px;letter-spacing:.3px}
+  .teamrow.correct{box-shadow:0 0 0 1px var(--win) inset;border-radius:4px}
+  .teamrow .nm.elim{color:var(--muted);text-decoration:line-through;opacity:.6}
+  .okmark{color:var(--win);font-weight:700;margin-left:4px;font-size:11px}
+  .actual-tag{color:var(--win);font-weight:600}
+  .pickmark{font-weight:700;font-size:12px}
+  .pickmark.right{color:var(--win)}
+  .pickmark.wrong{color:var(--accent)}
+  .pickmark.pmauto{margin-left:auto}
+  .gname .okmark{margin-left:8px}
 </style>
 </head>
 <body>
 <header>
-  <h1>🏆 Knockout Bracket Challenge — Group Picks</h1>
-  <div class="sub">Group: <b>chudson brunson</b> · 11 brackets · 2026 World Cup Knockout (Round of 32 → Final)</div>
+  <div class="headtop">
+    <div>
+      <h1>🏆 Knockout Bracket Challenge — Group Picks</h1>
+      <div class="sub">Group: <b>chudson brunson</b> · 11 brackets · 2026 World Cup Knockout (Round of 32 → Final) · Results updated through 2026-07-05</div>
+    </div>
+    <div class="viewas">
+      <label for="meSelect">Viewing as</label>
+      <select id="meSelect"></select>
+    </div>
+  </div>
   <div class="hint">👉 Click any match to see exactly who picked which team to win it.</div>
   <div class="legend" id="legend"></div>
+  <div id="leaderboard"></div>
 </header>
 
 <div class="wrap">
@@ -104,7 +145,10 @@ const RAW=[
 ["Dara Moghavem","William's 1st Bracket","FRA","GER,FRA,CAN,NED,CRO,ESP,USA,SEN,BRA,NOR,MEX,ENG,ARG,AUS,SUI,COL,FRA,NED,ESP,USA,BRA,ENG,ARG,SUI,FRA,ESP,ENG,ARG,FRA,ARG,FRA"],
 ["Joshua Carter","StroopWafels","NED","GER,FRA,CAN,NED,CRO,ESP,USA,SEN,BRA,NOR,MEX,ENG,ARG,EGY,SUI,COL,FRA,NED,ESP,SEN,BRA,MEX,ARG,COL,NED,ESP,BRA,ARG,NED,ARG,NED"]
 ];
-const ME="William Cai";
+// mutable "viewing as" state — persisted in localStorage, defaults to nobody selected
+// (storage can throw on file:// in some browsers/private modes; degrade to non-persistent)
+let ME="";try{ME=localStorage.getItem('kbp-me')||"";}catch(e){}
+const PERSONS=RAW.map(r=>r[0]).slice().sort((a,b)=>a.localeCompare(b));
 
 const MEMBERS=RAW.map(([person,bracket,champ,codes])=>{
   const arr=codes.split(",");const picks={};
@@ -115,6 +159,27 @@ const MEMBERS=RAW.map(([person,bracket,champ,codes])=>{
 const R32={1:["GER","PAR"],2:["FRA","SWE"],3:["RSA","CAN"],4:["NED","MAR"],5:["POR","CRO"],
 6:["ESP","AUT"],7:["USA","BIH"],8:["BEL","SEN"],9:["BRA","JPN"],10:["CIV","NOR"],11:["MEX","ECU"],
 12:["ENG","COD"],13:["ARG","CPV"],14:["AUS","EGY"],15:["SUI","ALG"],16:["COL","GHA"]};
+
+/* ---------- ACTUAL RESULTS (consensus, completed matches only) ---------- */
+// key = "<round>-<slot>" (round 1 = R32, round 2 = R16, ...), value = actual winning team code
+const RESULTS={"1-1":"PAR","1-10":"NOR","1-11":"MEX","1-12":"ENG","1-13":"ARG","1-14":"EGY","1-15":"SUI","1-16":"COL","1-2":"FRA","1-3":"CAN","1-4":"MAR","1-5":"POR","1-6":"ESP","1-7":"USA","1-8":"BEL","1-9":"BRA","2-1":"FRA","2-2":"MAR"};
+const ROUND_POINTS={1:25,2:50,3:100,4:200,5:400};
+
+// the two actual teams that played a given slot (round1 comes from R32; later rounds come
+// from the previous round's actual winners) — used to figure out who got eliminated
+function actualParticipants(round,mId){
+  if(round===1)return R32[mId].slice();
+  return [RESULTS[(round-1)+"-"+(2*mId-1)],RESULTS[(round-1)+"-"+(2*mId)]];
+}
+// every team that has lost a completed match anywhere in RESULTS
+const ELIMINATED=new Set();
+Object.keys(RESULTS).forEach(slot=>{
+  const[round,mId]=slot.split("-").map(Number);
+  const winner=RESULTS[slot];
+  const[a,b]=actualParticipants(round,mId);
+  const loser=a===winner?b:a;
+  if(loser)ELIMINATED.add(loser);
+});
 
 const TEAM={ARG:"Argentina",CPV:"Cape Verde",AUS:"Australia",EGY:"Egypt",SUI:"Switzerland",
 ALG:"Algeria",BRA:"Brazil",JPN:"Japan",CIV:"Ivory Coast",NOR:"Norway",ESP:"Spain",AUT:"Austria",
@@ -144,8 +209,10 @@ function slotData(round,mId){
 /* ---------- RENDER BRACKET ---------- */
 function matchBox(round,mId){
   const d=slotData(round,mId);
+  const slotKey=round+"-"+mId;
+  const actual=RESULTS[slotKey];
   const el=document.createElement('div');
-  el.className='match';
+  el.className='match'+(actual?' decided':'');
   const total=MEMBERS.length;
   let head;
   if(round===1){const[a,b]=R32[mId];head=TEAM[a].toUpperCase()+" v "+TEAM[b].toUpperCase();}
@@ -154,14 +221,18 @@ function matchBox(round,mId){
   const show=d.groups.slice(0,2);
   show.forEach((g,i)=>{
     const w=Math.round(g.people.length/total*100);
-    rows+=`<div class="teamrow ${i===0?'lead':''}">`+
+    const isActual=g.team===actual;
+    const isElim=ELIMINATED.has(g.team);
+    rows+=`<div class="teamrow ${i===0?'lead':''} ${isActual?'correct':''}">`+
       `<span class="bar" style="width:${w}%"></span>`+
       `<img class="flag" src="${flag(g.team)}" onerror="this.style.visibility='hidden'">`+
-      `<span class="nm">${TEAM[g.team]}</span>`+
-      `<span class="ct">${g.people.length}</span></div>`;
+      `<span class="nm${isElim?' elim':''}">${TEAM[g.team]}</span>`+
+      `<span class="ct">${g.people.length}</span>`+
+      `${isActual?'<span class="okmark">✓</span>':''}</div>`;
   });
   const more=d.groups.length>2?`<div class="more">+${d.groups.length-2} other team${d.groups.length-2>1?'s':''} picked</div>`:'';
-  el.innerHTML=`<div class="mhead">${head}</div>${rows}${more}`;
+  const actualLine=actual?`<div class="actual-line">✓ ${TEAM[actual]}</div>`:'';
+  el.innerHTML=`<div class="mhead">${head}</div>${actualLine}${rows}${more}`;
   el.onclick=()=>openModal(round,mId);
   return el;
 }
@@ -193,8 +264,12 @@ bracket.appendChild(column("R32 · R",[[1,9],[1,10],[1,11],[1,12],[1,13],[1,14],
 
 /* ---------- MODAL ---------- */
 const overlay=document.getElementById('overlay'),modal=document.getElementById('modal');
+let lastModal=null;
 function openModal(round,mId){
+  lastModal={round,mId};
   const d=slotData(round,mId);
+  const slotKey=round+"-"+mId;
+  const actual=RESULTS[slotKey];
   let title,sub;
   if(round===1){const[a,b]=R32[mId];
     title=`${TEAM[a]} <span style="color:var(--muted);font-weight:400">vs</span> ${TEAM[b]}`;
@@ -204,19 +279,23 @@ function openModal(round,mId){
     sub=round===5?`Who each bracket crowned champion`
        :`Each bracket's two teams here depend on their earlier picks — grouped by who they have advancing`;
   }
+  if(actual)sub+=` · <span class="actual-tag">Actual result: ${TEAM[actual]}</span>`;
   let body='';
   d.groups.forEach(g=>{
     let people='';
+    const isCorrect=actual?(g.team===actual):null;
     g.people.forEach(p=>{
       const mtag = round===1 ? '' :
         `<span class="pm">had ${p.a} vs ${p.b}</span>`;
+      const pickmark = isCorrect===null ? '' :
+        `<span class="pickmark ${isCorrect?'right':'wrong'}${round===1?' pmauto':''}">${isCorrect?'✓':'✗'}</span>`;
       people+=`<div class="person ${p.person===ME?'me':''}">`+
         `<span class="pn">${p.person}</span>`+
-        `<span class="pb">${esc(p.bracket)}</span>${mtag}</div>`;
+        `<span class="pb">${esc(p.bracket)}</span>${mtag}${pickmark}</div>`;
     });
     body+=`<div class="grp"><div class="grphead">`+
       `<img src="${flag(g.team)}" onerror="this.style.visibility='hidden'">`+
-      `<span class="gname">${TEAM[g.team]}</span>`+
+      `<span class="gname">${TEAM[g.team]}${g.team===actual?'<span class="okmark">✓ actual</span>':''}</span>`+
       `<span class="gct">${g.people.length} of ${MEMBERS.length}</span></div>${people}</div>`;
   });
   modal.innerHTML=`<button class="close" onclick="hideModal()">&times;</button>`+
@@ -226,7 +305,7 @@ function openModal(round,mId){
 function hideModal(){overlay.classList.remove('show');}
 overlay.onclick=e=>{if(e.target===overlay)hideModal();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideModal();});
-function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 /* ---------- LEGEND: champion tally ---------- */
 const champCount={};
@@ -234,6 +313,56 @@ MEMBERS.forEach(m=>champCount[m.champ]=(champCount[m.champ]||0)+1);
 const leg=Object.keys(champCount).sort((a,b)=>champCount[b]-champCount[a])
   .map(t=>`<span><b>${champCount[t]}×</b> ${TEAM[t]}</span>`).join('');
 document.getElementById('legend').innerHTML='Champion picks: '+leg;
+
+/* ---------- PERSON SELECTOR ("Viewing as") ---------- */
+const meSelect=document.getElementById('meSelect');
+meSelect.innerHTML='<option value="">Just browsing</option>'+
+  PERSONS.map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('');
+meSelect.value=PERSONS.includes(ME)?ME:"";
+meSelect.onchange=()=>{
+  ME=meSelect.value;
+  try{localStorage.setItem('kbp-me',ME);}catch(e){}
+  renderLeaderboard();
+  if(overlay.classList.contains('show')&&lastModal)openModal(lastModal.round,lastModal.mId);
+};
+
+/* ---------- LEADERBOARD ---------- */
+function computeLeaderboard(){
+  const slots=Object.keys(RESULTS);
+  return MEMBERS.map(m=>{
+    let points=0,correct=0;
+    slots.forEach(slot=>{
+      if(m.picks[slot]===RESULTS[slot]){
+        const round=Number(slot.split("-")[0]);
+        points+=ROUND_POINTS[round]||0;
+        correct++;
+      }
+    });
+    return {person:m.person,points,correct,total:slots.length};
+  }).sort((a,b)=>b.points-a.points);
+}
+function renderLeaderboard(){
+  const data=computeLeaderboard();
+  const prev=document.querySelector('#leaderboard .lbwrap');
+  const isOpen=prev?prev.open:true;
+  let rank=0,prevPoints=null;
+  const rows=data.map((row,i)=>{
+    if(row.points!==prevPoints){rank=i+1;prevPoints=row.points;}
+    const isMe=row.person===ME;
+    return `<div class="lbrow ${isMe?'me':''}">`+
+      `<span class="lbrank">#${rank}</span>`+
+      `<span class="lbname">${esc(row.person)}${isMe?'<span class="lbyou"> (you)</span>':''}</span>`+
+      `<span class="lbpts">${row.points} pts</span>`+
+      `<span class="lbcorrect">${row.correct}/${row.total} correct</span>`+
+      `</div>`;
+  }).join('');
+  document.getElementById('leaderboard').innerHTML=
+    `<details class="lbwrap"${isOpen?' open':''}>`+
+      `<summary>🏅 Leaderboard — R32=25 · R16=50 · QF=100 · SF=200 · Final=400 (completed matches only)</summary>`+
+      `<div class="lbtable">${rows}</div>`+
+    `</details>`;
+}
+renderLeaderboard();
 </script>
 </body>
 </html>
